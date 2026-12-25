@@ -1,4 +1,4 @@
-const CACHE = 'drawing-v3';
+const CACHE = 'drawing-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon-512.png'];
 
 self.addEventListener('install', e => {
