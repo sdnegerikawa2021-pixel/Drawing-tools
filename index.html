@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#222222">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aplikasi Drawing</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#222222">
+<style>
+  *{box-sizing:border-box;font-family:Arial,sans-serif}
+  body{margin:0;height:100vh;display:flex;flex-direction:column;background:#333}
+  .toolbar{background:#222;color:#fff;padding:8px;display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:center}
+  button{padding:8px 11px;border:none;border-radius:10px;background:#444;color:#fff;cursor:pointer;font-size:14px}
+  button.active{background:#ff9500}
+  .color{width:30px;height:30px;border-radius:50%;border:3px solid #fff;cursor:pointer;padding:0}
+  .color.active{border-color:#ff9500;transform:scale(1.15)}
+  input[type=color]{width:38px;height:34px;border:none;background:none}
+  #wrap{flex:1;display:flex;justify-content:center;align-items:center;padding:10px;overflow:hidden}
+  canvas{background:#fff;border-radius:12px;touch-action:none;max-width:100%;max-height:100%}
+  label{font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button data-tool="pencil" class="tool active">✏️ Pensil</button>
+  <button data-tool="brush" class="tool">🖌️ Kuas</button>
+  <button data-tool="marker" class="tool">🖍️ Spidol</button>
+  <button data-tool="bucket" class="tool">🪣 Ember Cat</button>
+  <button data-tool="eraser" class="tool">🧽 Penghapus</button>
+  <button data-tool="line" class="tool">╱ Garis</button>
+  <button data-tool="rect" class="tool">▭ Kotak</button>
+  <button data-tool="circle" class="tool">○ Lingkaran</button>
+  <button data-tool="move" class="tool" style="background:#007aff">✋ Geser/Putar</button>
+</div>
+
+<div class="toolbar">
+  <label style="background:#34c759;padding:9px 12px;border-radius:10px;cursor:pointer">
+    📁 Upload Gambar <input type="file" id="upload" accept="image/*" hidden>
+  </label>
+  <label><input type="checkbox" id="bw" checked> Otomatis Hitam Putih</label>
+  <span>Stiker:</span>
+  <button onclick="addSticker('⭐')">⭐</button>
+  <button onclick="addSticker('❤️')">❤️</button>
+  <button onclick="addSticker('🌸')">🌸</button>
+  <button onclick="addSticker('🐱')">🐱</button>
+  <button onclick="addSticker('🦋')">🦋</button>
+  <button onclick="addSticker('☀️')">☀️</button>
+</div>
+
+<div class="toolbar" id="objTools" style="display:none;background:#003366">
+  <label>Putar <input type="range" id="rotate" min="-180" max="180" value="0"> <span id="rotVal">0°</span></label>
+  <label>Ukuran <input type="range" id="objSize" min="30" max="800" value="300"></label>
+  <button onclick="flattenSelected()" style="background:#34c759">📌 Tempel ke Kanvas</button>
+  <button onclick="deleteSelected()" style="background:#ff3b30">Hapus Objek</button>
+</div>
+
+<div class="toolbar">
+  <div id="colors" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+  <input type="color" id="picker" value="#ff3b30">
+  <label>Tebal <input type="range" id="size" min="1" max="50" value="5"></label>
+  <button onclick="undo()">↩️ Undo</button>
+  <button onclick="clearCanvas()">🗑️ Hapus Semua</button>
+  <button onclick="saveImage()" style="background:#34c759">💾 Simpan PNG</button>
+</div>
+<div class="toolbar">
+  <span>Stiker Hewan:</span>
+  <button onclick="addSticker('🐶')">🐶</button>
+  <button onclick="addSticker('🐰')">🐰</button>
+  <button onclick="addSticker('🦁')">🦁</button>
+  <button onclick="addSticker('🐘')">🐘</button>
+  <button onclick="addSticker('🦄')">🦄</button>
+  <button onclick="addSticker('🐢')">🐢</button>
+  <span>Alam:</span>
+  <button onclick="addSticker('🌈')">🌈</button>
+  <button onclick="addSticker('🌻')">🌻</button>
+  <button onclick="addSticker('🍎')">🍎</button>
+  <button onclick="addSticker('🎈')">🎈</button>
+  <button onclick="addSticker('🏠')">🏠</button>
+  <button onclick="addSticker('🚗')">🚗</button>
+  <input id="customSticker" placeholder="Ketik emoji sendiri" style="width:130px;padding:8px;border-radius:8px;border:none">
+  <button onclick="addCustomSticker()">+ Tambah</button>
+  <label style="background:#5856d6;padding:9px 12px;border-radius:10px;cursor:pointer">
+    📌 Upload Stiker PNG <input type="file" id="uploadSticker" accept="image/*" hidden>
+  </label>
+</div>
+
+<div class="toolbar" style="background:#2a1a3a">
+  <span>✨ WordArt:</span>
+  <input id="wordText" placeholder="Tulis nama / judul..." style="width:200px;padding:9px;border-radius:8px;border:none">
+  <select id="wordFont" style="padding:9px;border-radius:8px">
+    <option value="'Comic Sans MS',cursive">Anak Ceria</option>
+    <option value="'Brush Script MT',cursive">Kaligrafi Indah</option>
+    <option value="Georgia,serif">Klasik Elegan</option>
+    <option value="'Courier New',monospace">Mesin Ketik</option>
+    <option value="Impact,sans-serif">Tebal Berani</option>
+    <option value="'Segoe Print',cursive">Tulisan Tangan</option>
+  </select>
+  <select id="wordStyle" style="padding:9px;border-radius:8px">
+    <option value="gradient">🌈 Pelangi</option>
+    <option value="outline">⭕ Garis Tepi</option>
+    <option value="shadow">🌑 Bayangan</option>
+    <option value="gold">👑 Emas</option>
+    <option value="plain">Biasa (ikut warna)</option>
+  </select>
+  <button onclick="addWordArt()" style="background:#ff2d55">+ Buat Tulisan</button>
+</div>
+<div id="wrap"><canvas id="canvas" width="1000" height="650"></canvas></div>
+
+<script>
+const canvas=document.getElementById('canvas'), ctx=canvas.getContext('2d');
+// Layer gambar coretan (permanen)
+const drawLayer=document.createElement('canvas'); drawLayer.width=1000; drawLayer.height=650;
+const dctx=drawLayer.getContext('2d');
+dctx.fillStyle='#fff'; dctx.fillRect(0,0,1000,650);
+dctx.lineCap='round'; dctx.lineJoin='round';
+
+let tool='pencil', color='#ff3b30', drawing=false, startX, startY, snapshot;
+let objects=[], selected=null, dragOffset={x:0,y:0};
+let undoStack=[];
+
+const palette=['#000000','#ffffff','#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#5856d6','#ff2d55','#a2845e','#00c7be','#ff9ff3'];
+palette.forEach(c=>{
+  let b=document.createElement('button'); b.className='color'+(c===color?' active':''); b.style.background=c;
+  b.onclick=()=>{color=c;document.getElementById('picker').value=c;
+    document.querySelectorAll('.color').forEach(x=>x.classList.remove('active'));b.classList.add('active');};
+  document.getElementById('colors').appendChild(b);
+});
+document.getElementById('picker').oninput=e=>color=e.target.value;
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{
+  tool=b.dataset.tool;
+  document.querySelectorAll('.tool').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+});
+
+function render(){
+  ctx.clearRect(0,0,1000,650);
+  ctx.drawImage(drawLayer,0,0);
+  objects.forEach(o=>{
+    ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.rotation*Math.PI/180);
+    if(o.img) ctx.drawImage(o.img,-o.w/2,-o.h/2,o.w,o.h);
+    else if(o.wordart) drawWordArt(ctx,o);
+    else {ctx.font=o.w+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.text,0,0);}
+    if(o===selected){ctx.strokeStyle='#007aff';ctx.lineWidth=3;ctx.setLineDash([8,6]);
+      ctx.strokeRect(-o.w/2,-o.h/2,o.h?o.h:o.w,o.h||o.w);}
+    ctx.restore();
+  });
+}
+
+function pos(e){
+  const r=canvas.getBoundingClientRect();
+  const cx=e.touches?e.touches[0].clientX:e.clientX, cy=e.touches?e.touches[0].clientY:e.clientY;
+  return {x:(cx-r.left)*1000/r.width, y:(cy-r.top)*650/r.height};
+}
+function saveState(){undoStack.push(drawLayer.toDataURL()); if(undoStack.length>30)undoStack.shift();}
+function selectObject(o){
+  selected=o;
+  document.getElementById('objTools').style.display=o?'flex':'none';
+  if(o){document.getElementById('rotate').value=o.rotation;
+        document.getElementById('objSize').value=o.w;
+        document.getElementById('rotVal').textContent=o.rotation+'°';}
+  render();
+}
+document.getElementById('rotate').oninput=e=>{
+  if(selected){selected.rotation=+e.target.value;
+    document.getElementById('rotVal').textContent=e.target.value+'°';render();}
+};
+document.getElementById('objSize').oninput=e=>{
+  if(selected){let ratio=selected.h?selected.h/selected.w:1;
+    selected.w=+e.target.value; if(selected.h)selected.h=selected.w*ratio; render();}
+};
+
+// Upload + ubah hitam putih
+document.getElementById('upload').onchange=e=>{
+  let file=e.target.files[0]; if(!file)return;
+  let img=new Image(); img.src=URL.createObjectURL(file);
+  img.onload=()=>{
+    let c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    let x=c.getContext('2d'); x.drawImage(img,0,0);
+    if(document.getElementById('bw').checked){
+      let data=x.getImageData(0,0,c.width,c.height), d=data.data;
+      for(let i=0;i<d.length;i+=4){
+        let gray=(d[i]+d[i+1]+d[i+2])/3;
+        let v=gray>180?255:0; // threshold: terang jadi putih, gelap jadi hitam
+        d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+      }
+      x.putImageData(data,0,0);
+    }
+    let finalImg=new Image(); finalImg.src=c.toDataURL('image/png');
+    finalImg.onload=()=>{
+      let w=450, h=w*img.height/img.width;
+      let obj={img:finalImg,x:500,y:325,w:w,h:h,rotation:0};
+      objects.push(obj); selectObject(obj);
+      document.querySelector('[data-tool="move"]').click();
+      alert('Gambar masuk! Geser pakai mouse/jari, putar pakai slider di atas, lalu klik Tempel ke Kanvas untuk mulai mewarnai.');
+    };
+  };
+};
+function addSticker(text){
+  let obj={text:text,x:500,y:325,w:120,h:120,rotation:0};
+  objects.push(obj); selectObject(obj);
+  document.querySelector('[data-tool="move"]').click();
+}
+function flattenSelected(){
+  if(!selected)return; saveState();
+  dctx.save(); dctx.translate(selected.x,selected.y); dctx.rotate(selected.rotation*Math.PI/180);
+  if(selected.img)dctx.drawImage(selected.img,-selected.w/2,-selected.h/2,selected.w,selected.h);
+  else if(selected.wordart) drawWordArt(dctx,selected);
+  else{dctx.font=selected.w+'px Arial';dctx.textAlign='center';dctx.textBaseline='middle';dctx.fillText(selected.text,0,0);}
+  dctx.restore();
+  objects=objects.filter(o=>o!==selected); selectObject(null);
+  document.querySelector('[data-tool="bucket"]').click();
+}
+
+function deleteSelected(){objects=objects.filter(o=>o!==selected);selectObject(null);}
+
+// Ember cat (flood fill)
+function floodFill(sx,sy,fillColor){
+  sx=Math.floor(sx); sy=Math.floor(sy);
+  let img=dctx.getImageData(0,0,1000,650), d=img.data;
+  let idx=(sy*1000+sx)*4, target=[d[idx],d[idx+1],d[idx+2]];
+  let r=parseInt(fillColor.slice(1,3),16),g=parseInt(fillColor.slice(3,5),16),b=parseInt(fillColor.slice(5,7),16);
+  if(target[0]===r&&target[1]===g&&target[2]===b)return;
+  let stack=[[sx,sy]];
+  while(stack.length){
+    let [x,y]=stack.pop(); if(x<0||y<0||x>=1000||y>=650)continue;
+    let i=(y*1000+x)*4;
+    if(Math.abs(d[i]-target[0])>40||Math.abs(d[i+1]-target[1])>40||Math.abs(d[i+2]-target[2])>40)continue;
+    d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;
+    stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+  }
+  dctx.putImageData(img,0,0);
+}
+
+function start(e){
+  e.preventDefault(); const p=pos(e);
+  if(tool==='move'){
+    // cari objek paling atas yang diklik
+    selected=[...objects].reverse().find(o=>Math.abs(p.x-o.x)<o.w/2&&Math.abs(p.y-o.y)<(o.h||o.w)/2)||null;
+    if(selected){dragOffset={x:p.x-selected.x,y:p.y-selected.y};drawing=true;}
+    selectObject(selected); return;
+  }
+  saveState();
+  if(tool==='bucket'){floodFill(p.x,p.y,color);render();return;}
+  drawing=true; startX=p.x; startY=p.y;
+  snapshot=dctx.getImageData(0,0,1000,650); draw(e);
+}
+function draw(e){
+  if(!drawing)return; e.preventDefault(); const p=pos(e);
+  if(tool==='move'&&selected){selected.x=p.x-dragOffset.x;selected.y=p.y-dragOffset.y;render();return;}
+  const size=+document.getElementById('size').value;
+  dctx.lineWidth=tool==='brush'?size*2:tool==='marker'?size*3:tool==='eraser'?size*4:size;
+  dctx.strokeStyle=tool==='eraser'?'#ffffff':color;
+  dctx.globalAlpha=tool==='marker'?0.4:1;
+  if(['pencil','brush','marker','eraser'].includes(tool)){
+    dctx.beginPath();dctx.moveTo(startX,startY);dctx.lineTo(p.x,p.y);dctx.stroke();
+    startX=p.x;startY=p.y;
+  }else{
+    dctx.putImageData(snapshot,0,0);dctx.beginPath();
+    if(tool==='line'){dctx.moveTo(startX,startY);dctx.lineTo(p.x,p.y);}
+    if(tool==='rect')dctx.rect(startX,startY,p.x-startX,p.y-startY);
+    if(tool==='circle')dctx.arc(startX,startY,Math.hypot(p.x-startX,p.y-startY),0,Math.PI*2);
+    dctx.stroke();
+  }
+  dctx.globalAlpha=1; render();
+}
+canvas.addEventListener('mousedown',start);canvas.addEventListener('mousemove',draw);
+window.addEventListener('mouseup',()=>drawing=false);
+canvas.addEventListener('touchstart',start);canvas.addEventListener('touchmove',draw);
+canvas.addEventListener('touchend',()=>drawing=false);
+
+function undo(){if(!undoStack.length)return;let img=new Image();img.src=undoStack.pop();
+  img.onload=()=>{dctx.clearRect(0,0,1000,650);dctx.drawImage(img,0,0);render();};}
+function clearCanvas(){saveState();dctx.fillStyle='#fff';dctx.fillRect(0,0,1000,650);objects=[];selectObject(null);}
+function saveImage(){selectObject(null);setTimeout(()=>{
+  let a=document.createElement('a');a.download='gambar-saya.png';a.href=canvas.toDataURL();a.click();},100);}
+function addCustomSticker(){
+  let v=document.getElementById('customSticker').value.trim();
+  if(v) addSticker(v);
+}
+// Upload stiker sendiri (PNG transparan paling bagus, TIDAK diubah hitam putih)
+document.getElementById('uploadSticker').onchange=e=>{
+  let file=e.target.files[0]; if(!file)return;
+  let img=new Image(); img.src=URL.createObjectURL(file);
+  img.onload=()=>{
+    let w=250, h=w*img.height/img.width;
+    let obj={img:img,x:500,y:325,w:w,h:h,rotation:0};
+    objects.push(obj); selectObject(obj);
+    document.querySelector('[data-tool="move"]').click();
+  };
+};
+// WordArt sebagai objek yang bisa digeser & diputar
+function addWordArt(){
+  let text=document.getElementById('wordText').value.trim();
+  if(!text) return alert('Tulis dulu teksnya ya');
+  let obj={
+    wordart:true, text:text,
+    font:document.getElementById('wordFont').value,
+    style:document.getElementById('wordStyle').value,
+    fill:color, x:500, y:100, w:70, h:80, rotation:0
+  };
+  objects.push(obj); selectObject(obj);
+  document.querySelector('[data-tool="move"]').click();
+}
+function drawWordArt(c,o){
+  c.font='bold '+o.w+'px '+o.font;
+  c.textAlign='center'; c.textBaseline='middle';
+  if(o.style==='gradient'){
+    let g=c.createLinearGradient(-200,0,200,0);
+    g.addColorStop(0,'#ff3b30');g.addColorStop(.25,'#ff9500');
+    g.addColorStop(.5,'#ffcc00');g.addColorStop(.75,'#34c759');g.addColorStop(1,'#007aff');
+    c.fillStyle=g; c.fillText(o.text,0,0);
+  }else if(o.style==='outline'){
+    c.lineWidth=3;c.strokeStyle=o.fill;c.strokeText(o.text,0,0);
+    c.fillStyle='#ffffff';c.fillText(o.text,0,0);
+  }else if(o.style==='shadow'){
+    c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=8;c.shadowOffsetX=5;c.shadowOffsetY=5;
+    c.fillStyle=o.fill;c.fillText(o.text,0,0);c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
+  }else if(o.style==='gold'){
+    let g=c.createLinearGradient(0,-40,0,40);
+    g.addColorStop(0,'#fff3a0');g.addColorStop(.5,'#ffcc00');g.addColorStop(1,'#b8860b');
+    c.fillStyle=g;c.strokeStyle='#8a6508';c.lineWidth=2;
+    c.fillText(o.text,0,0);c.strokeText(o.text,0,0);
+  }else{
+    c.fillStyle=o.fill;c.fillText(o.text,0,0);
+  }
+}render();
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
+</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+</script>
+</body>
+</html>
