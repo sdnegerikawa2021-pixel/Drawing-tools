@@ -107,6 +107,7 @@
   </select>
   <button onclick="addWordArt()" style="background:#ff2d55">+ Buat Tulisan</button>
 </div>
+<button id="toggleTools" onclick="toggleTools()">☰<br>Menu</button>
 <div id="wrap"><canvas id="canvas" width="1000" height="650"></canvas></div>
 
 <script>
@@ -325,6 +326,16 @@ function drawWordArt(c,o){
   }else{
     c.fillStyle=o.fill;c.fillText(o.text,0,0);
   }
+}
+function toggleTools(){
+  document.body.classList.toggle('hide-tools');
+  document.getElementById('toggleTools').innerHTML =
+    document.body.classList.contains('hide-tools') ? '🎨<br>Alat' : '☰<br>Menu';
+}
+// Di HP, otomatis mulai dengan menu sembunyi biar langsung fokus kanvas
+if(window.innerWidth <= 768){
+  document.body.classList.add('hide-tools');
+  document.getElementById('toggleTools').innerHTML='🎨<br>Alat';
 }render();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
